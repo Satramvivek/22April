@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Typing Test</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #eef2ff;
+    text-align: center;
+}
+
+.container {
+    width: 90%;
+    max-width: 700px;
+    margin: 40px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 10px;
+    margin: 10px 0;
+}
+
+button {
+    padding: 10px 20px;
+    background: #1e3a8a;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+#testSection, #resultSection {
+    display: none;
+}
+
+#textDisplay {
+    background: #f8fafc;
+    padding: 15px;
+    margin: 15px 0;
+    text-align: left;
+}
+
+.correct { color: green; }
+.incorrect { color: red; }
+.default { color: gray; }
+
+#timer { color: red; font-size: 20px; }
+
+.stats {
+    margin-top: 10px;
+    font-weight: bold;
+}
+
+.result-box {
+    background: #f1f5f9;
+    padding: 15px;
+    border-radius: 8px;
+    margin-top: 15px;
+}
+
+.history-item {
+    background: #e2e8f0;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 6px;
+    text-align: left;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>⌨️ Typing Test</h1>
+
+<!-- FORM -->
+<div id="formSection">
+    <input id="name" placeholder="Name">
+    <input id="email" placeholder="Email (@gmail.com)">
+    <button onclick="startTest()">Start</button>
+</div>
+
+<!-- TEST -->
+<div id="testSection">
+    <h3>⏳ Time: <span id="timer">30</span></h3>
+    <p id="textDisplay"></p>
+    <textarea id="inputBox" placeholder="Start typing..."></textarea>
+
+    <div class="stats">
+        🎯 Accuracy: <span id="liveAcc">100</span>% |
+        ❌ Errors: <span id="errorCount">0</span>
+    </div>
+</div>
+
+<!-- RESULT -->
+<div id="resultSection">
+    <h2>📊 Result</h2>
+
+    <div class="result-box" id="result"></div>
+
+    <h3>📁 Stored Results (Local Server Simulation)</h3>
+    <div id="history"></div>
+
+    <button onclick="restart()">Restart</button>
+</div>
+
+</div>
+
+<script>
+
+let user;
+let time = 30;
+let timer;
+let isStarted = false;
+let isFinished = false;
+
+let errors = 0;
+let errorPositions = new Set();
+
+const text = "Learning new skills takes time and patience. Every day you practice, you improve your typing speed and accuracy.";
+
+// START
+function startTest(){
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+
+    const gmailRegex = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+
+    if(!name || !email){
+        alert("Fill all fields");
+        return;
+    }
+
+    if(!gmailRegex.test(email)){
+        alert("Only @gmail.com allowed");
+        return;
+    }
+
+    user = {name, email};
+
+    document.getElementById("formSection").style.display = "none";
+    document.getElementById("testSection").style.display = "block";
+
+    renderText();
+
+    document.getElementById("inputBox").value = "";
+    document.getElementById("inputBox").focus();
+
+    errors = 0;
+    errorPositions.clear();
+
+    document.getElementById("errorCount").innerText = 0;
+    document.getElementById("liveAcc").innerText = 100;
+
+    isStarted = false;
+    isFinished = false;
+}
+
+// RENDER TEXT
+function renderText(){
+    const display = document.getElementById("textDisplay");
+    display.innerHTML = "";
+
+    text.split("").forEach(char => {
+        const span = document.createElement("span");
+        span.innerText = char;
+        span.classList.add("default");
+        display.appendChild(span);
+    });
+}
+
+// TIMER
+function startTimer(){
+    timer = setInterval(()=>{
+        time--;
+        document.getElementById("timer").innerText = time;
+
+        if(time === 0){
+            finishTest();
+        }
+    },1000);
+}
+
+// INPUT
+document.getElementById("inputBox").addEventListener("input", () => {
+
+    const typed = document.getElementById("inputBox").value;
+
+    if(!isStarted){
+        isStarted = true;
+        startTimer();
+    }
+
+    const chars = document.querySelectorAll("#textDisplay span");
+
+    chars.forEach((span, index) => {
+
+        const char = typed[index];
+
+        if(char == null){
+            span.className = "default";
+        }
+        else if(char === span.innerText){
+            span.className = "correct";
+        }
+        else{
+            span.className = "incorrect";
+
+            if(!errorPositions.has(index)){
+                errorPositions.add(index);
+                errors++;
+            }
+        }
+    });
+
+    const totalTyped = typed.length;
+    const accuracy = totalTyped > 0
+        ? ((totalTyped - errors) / totalTyped) * 100
+        : 100;
+
+    document.getElementById("liveAcc").innerText = accuracy.toFixed(2);
+    document.getElementById("errorCount").innerText = errors;
+
+    if(typed.length === text.length){
+        finishTest();
+    }
+});
+
+// FINISH
+function finishTest(){
+    if(isFinished) return;
+    isFinished = true;
+
+    clearInterval(timer);
+
+    const typed = document.getElementById("inputBox").value;
+
+    const minutes = (30 - time) / 60 || 0.5;
+    const wpm = Math.round((typed.length / 5) / minutes);
+
+    const accuracy = typed.length > 0
+        ? ((typed.length - errors) / typed.length) * 100
+        : 0;
+
+    document.getElementById("testSection").style.display = "none";
+    document.getElementById("resultSection").style.display = "block";
+
+    const record = {
+        name: user.name,
+        email: user.email,
+        wpm,
+        accuracy: accuracy.toFixed(2),
+        errors,
+        date: new Date().toLocaleString()
+    };
+
+    // SAVE (like local server)
+    const existing = JSON.parse(localStorage.getItem("typing_data") || "[]");
+    existing.unshift(record);
+    localStorage.setItem("typing_data", JSON.stringify(existing));
+
+    // SHOW CURRENT RESULT
+    document.getElementById("result").innerHTML = `
+        👤 Name: ${record.name} <br><br>
+        📧 Email: ${record.email} <br><br>
+        ⚡ WPM: ${record.wpm} <br><br>
+        🎯 Accuracy: ${record.accuracy}% <br><br>
+        ❌ Errors: ${record.errors}
+    `;
+
+    showHistory();
+}
+
+// SHOW HISTORY
+function showHistory(){
+    const data = JSON.parse(localStorage.getItem("typing_data") || "[]");
+
+    let html = "";
+
+    data.forEach(d => {
+        html += `
+        <div class="history-item">
+        👤 ${d.name} | 📧 ${d.email} <br>
+        ⚡ ${d.wpm} WPM | 🎯 ${d.accuracy}% | ❌ ${d.errors} <br>
+        🕒 ${d.date}
+        </div>`;
+    });
+
+    document.getElementById("history").innerHTML = html;
+}
+
+// RESTART
+function restart(){
+    location.reload();
+}
+
+</script>
+
+</body>
+</html>
